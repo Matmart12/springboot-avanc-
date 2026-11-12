@@ -1,0 +1,117 @@
+services:
+  kafka:
+    image: apache/kafka:3.9.1
+    ports:
+      - "29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  commandes:
+    build: .
+    environment:
+      APP_ROLE: commandes
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8080:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  clients:
+    build: .
+    environment:
+      APP_ROLE: clients
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_KAFKA_CONSUMER_GROUP_ID: clients-group
+      SERVER_PORT: 8081
+    ports:
+      - "8081:8081"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  clients-worker:
+    build: .
+    profiles: ["scaling"]
+    environment:
+      APP_ROLE: clients
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_KAFKA_CONSUMER_GROUP_ID: clients-group
+      SERVER_PORT: 8081
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  statistiques:
+    build: .
+    environment:
+      APP_ROLE: statistiques
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_KAFKA_CONSUMER_GROUP_ID: statistiques-group
+      SERVER_PORT: 8082
+    ports:
+      - "8082:8082"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  demo-commandes:
+    image: curlimages/curl:8.12.1
+    profiles: ["demo"]
+    depends_on:
+      commandes:
+        condition: service_started
+      clients:
+        condition: service_started
+      statistiques:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        post() {
+          curl --fail --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+            -X POST http://commandes:8080/commandes \
+            -H 'Content-Type: application/json' \
+            -d "$$1"
+        }
+        post '{"client_id":2,"produit":"PC","montant":1200}'
+        post '{"client_id":2,"produit":"Clavier","montant":80}'
+        post '{"client_id":3,"produit":"PC","montant":950}'
+        attempt=0
+        while :; do
+          if clients_result=$$(curl --fail --silent http://clients:8081/clients/commandes); then :; else clients_result=''; fi
+          if stats_result=$$(curl --fail --silent http://statistiques:8082/statistiques); then :; else stats_result=''; fi
+          if printf '%s' "$$clients_result" | grep -q '"2":' &&
+             printf '%s' "$$clients_result" | grep -q '"3":' &&
+             printf '%s' "$$stats_result" | grep -q '"PC":' &&
+             printf '%s' "$$stats_result" | grep -q '"Clavier":'; then
+            echo "Résultats clients: $$clients_result"
+            echo "Résultats statistiques: $$stats_result"
+            exit 0
+          fi
+          attempt=$$((attempt + 1))
+          if [ "$$attempt" -ge 30 ]; then
+            echo "Délai dépassé en attendant les consommateurs Kafka." >&2
+            echo "Clients: $$clients_result" >&2
+            echo "Statistiques: $$stats_result" >&2
+            exit 1
+          fi
+          sleep 1
+        done
