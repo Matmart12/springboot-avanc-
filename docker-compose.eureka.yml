@@ -1,0 +1,39 @@
+# TP4 — Eureka. Fichier séparé : n'altère pas docker-compose.yml existant.
+# Même image que les autres services (build: .), le rôle est choisi par APP_ROLE + profil.
+# Avec tout : docker compose -f docker-compose.yml -f docker-compose.eureka.yml up --build -d
+services:
+  eureka-server:
+    build: .
+    environment:
+      APP_ROLE: eureka
+      SPRING_PROFILES_ACTIVE: eureka
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports:
+      - "8761:8761"
+
+  servicea:
+    build: .
+    environment:
+      APP_ROLE: servicea
+      SPRING_PROFILES_ACTIVE: servicea
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+    ports:
+      - "8083:8083"
+    depends_on:
+      - eureka-server
+
+  serviceb:
+    build: .
+    environment:
+      APP_ROLE: serviceb
+      SPRING_PROFILES_ACTIVE: serviceb
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+    ports:
+      - "8084:8084"
+    depends_on:
+      - eureka-server
+      - servicea
