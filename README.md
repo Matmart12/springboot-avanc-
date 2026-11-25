@@ -1,5 +1,31 @@
 # TP3 — Communication événementielle avec Kafka
 
+## Partie projet — Philosophes gâtés
+
+Ce scénario lance Eureka, cinq instances indépendantes de philosophes et un
+moniteur avec tableau de bord :
+
+```bash
+docker compose -f docker-compose.philosophes.yml up --build -d
+docker compose -f docker-compose.philosophes.yml logs -f philosopher-p1 philosopher-monitor
+```
+
+Les états visibles sont `THINKING`, `HUNGRY`, `EATING` et `DONE`. Chaque
+événement contient l'horloge logique locale du philosophe :
+
+- Eureka : http://localhost:8761
+- Tableau de bord : http://localhost:8090/monitor/dashboard
+- Historique : http://localhost:8090/monitor/events
+- États P1 à P5 : http://localhost:8091/philosopher/status à
+  http://localhost:8095/philosopher/status
+
+Les philosophes n'utilisent aucune fourchette ni autre ressource partagée :
+ils peuvent donc être dans l'état `EATING` simultanément.
+
+```bash
+docker compose -f docker-compose.philosophes.yml down
+```
+
 Les trois services sont des instances indépendantes de la même application,
 configurées par `APP_ROLE`. Le service `commandes` expose l'API REST et publie
 les événements `CommandeEvent` dans le topic `commandes-creees`. Les services
