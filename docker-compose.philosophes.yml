@@ -1,0 +1,117 @@
+# TP projet - Partie 1 : philosophes gâtés
+services:
+  eureka-server:
+    build: .
+    environment:
+      APP_ROLE: eureka
+      SPRING_PROFILES_ACTIVE: eureka
+    ports:
+      - "8761:8761"
+  philosopher-monitor:
+    build: .
+    environment:
+      APP_ROLE: philosopher-monitor
+      SPRING_PROFILES_ACTIVE: philosopher-monitor
+      SERVER_PORT: 8090
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+    ports:
+      - "8090:8090"
+    restart: unless-stopped
+    depends_on:
+      - eureka-server
+
+  philosopher-p1:
+    build: .
+    environment:
+      APP_ROLE: philosopher
+      SPRING_PROFILES_ACTIVE: philosopher
+      SERVER_PORT: 8091
+      APP_PHILOSOPHER_NAME: P1
+      PHILOSOPHER_CYCLES: 3
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+    ports:
+      - "8091:8091"
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_started
+      philosopher-monitor:
+        condition: service_started
+
+  philosopher-p2:
+    build: .
+    environment:
+      APP_ROLE: philosopher
+      SPRING_PROFILES_ACTIVE: philosopher
+      SERVER_PORT: 8092
+      APP_PHILOSOPHER_NAME: P2
+      PHILOSOPHER_CYCLES: 3
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+    ports:
+      - "8092:8092"
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_started
+      philosopher-monitor:
+        condition: service_started
+
+  philosopher-p3:
+    build: .
+    environment:
+      APP_ROLE: philosopher
+      SPRING_PROFILES_ACTIVE: philosopher
+      SERVER_PORT: 8093
+      APP_PHILOSOPHER_NAME: P3
+      PHILOSOPHER_CYCLES: 3
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+    ports:
+      - "8093:8093"
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_started
+      philosopher-monitor:
+        condition: service_started
+
+  philosopher-p4:
+    build: .
+    environment:
+      APP_ROLE: philosopher
+      SPRING_PROFILES_ACTIVE: philosopher
+      SERVER_PORT: 8094
+      APP_PHILOSOPHER_NAME: P4
+      PHILOSOPHER_CYCLES: 3
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+    ports:
+      - "8094:8094"
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_started
+      philosopher-monitor:
+        condition: service_started
+
+  philosopher-p5:
+    build: .
+    environment:
+      APP_ROLE: philosopher
+      SPRING_PROFILES_ACTIVE: philosopher
+      SERVER_PORT: 8095
+      APP_PHILOSOPHER_NAME: P5
+      PHILOSOPHER_CYCLES: 3
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+    ports:
+      - "8095:8095"
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_started
+      philosopher-monitor:
+        condition: service_started
