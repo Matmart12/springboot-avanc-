@@ -1,5 +1,6 @@
 package org.example.controller;
 
+import io.github.resilience4j.retry.annotation.Retry;
 import org.example.dto.CommandeRequest;
 import org.example.event.CommandeEvent;
 import org.example.model.Client;
@@ -42,6 +43,7 @@ public class CommandeController {
         return producer.publish(event)
                 .thenApply(ignored -> ResponseEntity.accepted().body(event));
     }
+    @Retry(name="clientService")
     @CircuitBreaker(
             name="clientService",
             fallbackMethod = "clientFallback"
