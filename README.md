@@ -19,6 +19,9 @@ Les états visibles sont `THINKING`, `HUNGRY`, `EATING` et `DONE`. Chaque
 - États P1 à P5 : http://localhost:8091/philosopher/status à
   http://localhost:8095/philosopher/status
 
+L'historique est regroupé par philosophe et les événements de chacun sont triés
+chronologiquement, du plus ancien au plus récent.
+
 Les philosophes n'utilisent aucune fourchette ni autre ressource partagée :
 ils peuvent donc être dans l'état `EATING` simultanément.
 
