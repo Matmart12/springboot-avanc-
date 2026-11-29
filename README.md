@@ -22,6 +22,23 @@ Les états visibles sont `THINKING`, `HUNGRY`, `EATING` et `DONE`. Chaque
 L'historique est regroupé par philosophe et les événements de chacun sont triés
 chronologiquement, du plus ancien au plus récent.
 
+## Partie 2 — Philosophes supervisés
+
+Le même scénario Docker lance aussi `supervisor-service` sur le port 8096. Le
+superviseur suit les propriétaires des cinq fourchettes et expose leur état sur
+http://localhost:8096/supervisor/forks. Chaque philosophe demande d'abord la
+fourchette portant son numéro, puis la suivante (P5 reprend la fourchette 1).
+Après le repas, il restitue les deux fourchettes.
+Chaque tentative et son résultat (`REQUEST_FORK`, `FORK_UNAVAILABLE`,
+`FORK_ACQUIRED`, `FORK_RELEASED`, etc.) apparaissent dans l'historique du
+moniteur, dans les champs `action` et `fork` de chaque événement. L'état
+courant du philosophe reste dans le champ `state`.
+
+Cette version est volontairement naïve : le superviseur attribue les
+fourchettes individuellement et ne réserve pas les deux ensemble. Plusieurs
+philosophes peuvent donc garder chacun une fourchette en attendant l'autre
+(interblocage). La partie de tests de l'énoncé n'est pas incluse.
+
 Les philosophes n'utilisent aucune fourchette ni autre ressource partagée :
 ils peuvent donc être dans l'état `EATING` simultanément.
 

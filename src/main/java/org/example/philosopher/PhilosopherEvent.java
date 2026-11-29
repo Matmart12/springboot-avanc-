@@ -7,6 +7,17 @@ public record PhilosopherEvent(
         String state,
         long logicalClock,
         int cycle,
-        Instant timestamp
+        Instant timestamp,
+        String action,
+        Integer fork
 ) {
+    public PhilosopherEvent(
+            String philosopher,
+            String state,
+            long logicalClock,
+            int cycle,
+            Instant timestamp
+    ) {
+        this(philosopher, state, logicalClock, cycle, timestamp, null, null);
+    }
 }
