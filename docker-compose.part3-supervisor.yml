@@ -1,0 +1,133 @@
+# Parties 3.1 et 3.2 : SUPERVISOR_LOCKING=false (sans verrou) ou true (avec verrou)
+# Arreter les autres scenarios avant (memes ports).
+name: philo-superviseur
+
+x-app: &app
+  image: springavance-part3
+  pull_policy: never
+x-eureka-env: &eureka-env
+  EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+  EUREKA_PREFER_IP: "true"
+
+services:
+  # Serveur Eureka du TP4 (profil "eureka")
+  eureka-server:
+    image: springavance-part3
+    build: .
+    environment:
+      APP_ROLE: eureka
+      SPRING_PROFILES_ACTIVE: eureka
+    ports:
+      - "8761:8761"
+
+  philosopher-monitor:
+    <<: *app
+    environment:
+      <<: *eureka-env
+      APP_ROLE: philosopher-monitor
+      SPRING_PROFILES_ACTIVE: philosopher-monitor
+      SERVER_PORT: 8090
+    ports:
+      - "8090:8090"
+    depends_on:
+      - eureka-server
+
+  pair-supervisor:
+    <<: *app
+    environment:
+      <<: *eureka-env
+      APP_ROLE: pair-supervisor
+      SPRING_PROFILES_ACTIVE: pair-supervisor
+      SERVER_PORT: 8096
+      PHILOSOPHER_COUNT: 5
+      SUPERVISOR_LOCKING: ${SUPERVISOR_LOCKING:-true}
+      SUPERVISOR_RACE_WINDOW_MS: ${SUPERVISOR_RACE_WINDOW_MS:-0}
+    ports:
+      - "8096:8096"
+    depends_on:
+      - eureka-server
+
+  philosopher-p1:
+    <<: *app
+    environment:
+      <<: *eureka-env
+      APP_ROLE: pair-philosopher
+      SPRING_PROFILES_ACTIVE: pair-philosopher
+      SERVER_PORT: 8091
+      APP_PHILOSOPHER_NAME: P1
+      PHILOSOPHER_ID: 1
+      PHILOSOPHER_COUNT: 5
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-10}
+    ports:
+      - "8091:8091"
+    restart: "unless-stopped"
+    depends_on:
+      - eureka-server
+
+  philosopher-p2:
+    <<: *app
+    environment:
+      <<: *eureka-env
+      APP_ROLE: pair-philosopher
+      SPRING_PROFILES_ACTIVE: pair-philosopher
+      SERVER_PORT: 8092
+      APP_PHILOSOPHER_NAME: P2
+      PHILOSOPHER_ID: 2
+      PHILOSOPHER_COUNT: 5
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-10}
+    ports:
+      - "8092:8092"
+    restart: "unless-stopped"
+    depends_on:
+      - eureka-server
+
+  philosopher-p3:
+    <<: *app
+    environment:
+      <<: *eureka-env
+      APP_ROLE: pair-philosopher
+      SPRING_PROFILES_ACTIVE: pair-philosopher
+      SERVER_PORT: 8093
+      APP_PHILOSOPHER_NAME: P3
+      PHILOSOPHER_ID: 3
+      PHILOSOPHER_COUNT: 5
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-10}
+    ports:
+      - "8093:8093"
+    restart: "unless-stopped"
+    depends_on:
+      - eureka-server
+
+  philosopher-p4:
+    <<: *app
+    environment:
+      <<: *eureka-env
+      APP_ROLE: pair-philosopher
+      SPRING_PROFILES_ACTIVE: pair-philosopher
+      SERVER_PORT: 8094
+      APP_PHILOSOPHER_NAME: P4
+      PHILOSOPHER_ID: 4
+      PHILOSOPHER_COUNT: 5
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-10}
+    ports:
+      - "8094:8094"
+    restart: "unless-stopped"
+    depends_on:
+      - eureka-server
+
+  philosopher-p5:
+    <<: *app
+    environment:
+      <<: *eureka-env
+      APP_ROLE: pair-philosopher
+      SPRING_PROFILES_ACTIVE: pair-philosopher
+      SERVER_PORT: 8095
+      APP_PHILOSOPHER_NAME: P5
+      PHILOSOPHER_ID: 5
+      PHILOSOPHER_COUNT: 5
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-10}
+    ports:
+      - "8095:8095"
+    restart: "unless-stopped"
+    depends_on:
+      - eureka-server
