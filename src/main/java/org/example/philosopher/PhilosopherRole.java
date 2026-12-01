@@ -15,6 +15,9 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Component
@@ -76,23 +79,19 @@ public class PhilosopherRole {
             currentCycle = cycle;
 
             setState("THINKING");
-            sleepRandom(800, 2200);
+            sleepRandom(500, 1000);
 
             setState("HUNGRY");
-            sleepRandom(300, 1000);
+            sleepRandom(100, 500);
             int firstFork = philosopherId;
             int secondFork = philosopherId % philosopherCount + 1;
-            if (!acquireFork(firstFork)) {
-                break;
-            }
-            if (!acquireFork(secondFork)) {
-                releaseFork(firstFork);
+            if (!acquireForks(firstFork, secondFork)) {
                 break;
             }
 
             try {
                 setState("EATING");
-                sleepRandom(700, 1800);
+                sleepRandom(100, 500);
             } finally {
                 releaseFork(secondFork);
                 releaseFork(firstFork);
@@ -107,42 +106,69 @@ public class PhilosopherRole {
         }
     }
 
-    private boolean acquireFork(int forkId) {
-        while (running) {
-            try {
-                ServiceInstance supervisor = findSupervisor();
-                if (supervisor == null) {
-                    sleep(500);
-                    continue;
-                }
+    private boolean acquireForks(int... forkIds) {
+        Set<Integer> missingForks = new LinkedHashSet<>();
+        Set<Integer> acquiredForks = new LinkedHashSet<>();
+        for (int forkId : forkIds) {
+            missingForks.add(forkId);
+        }
 
-                String baseUrl = supervisor.getUri().toString() + "/supervisor/forks/" + forkId;
-                emitAction("REQUEST_FORK", forkId);
-                SupervisorRole.ForkAvailability availability = restClient.get()
-                        .uri(baseUrl + "/availability")
-                        .retrieve()
-                        .body(SupervisorRole.ForkAvailability.class);
-                if (availability != null && availability.available()) {
-                    SupervisorRole.ForkResult result = restClient.post()
-                            .uri(baseUrl + "/acquire")
-                            .body(new SupervisorRole.ForkRequest(name))
-                            .retrieve()
-                            .body(SupervisorRole.ForkResult.class);
-                    if (result != null && result.successful()) {
-                        emitAction("FORK_ACQUIRED", forkId);
-                        return true;
-                    }
-                    emitAction("FORK_ACQUISITION_FAILED", forkId);
-                } else {
-                    emitAction("FORK_UNAVAILABLE", forkId);
+        while (running && !missingForks.isEmpty()) {
+            Iterator<Integer> iterator = missingForks.iterator();
+            while (iterator.hasNext() && running) {
+                int forkId = iterator.next();
+                if (tryAcquireFork(forkId)) {
+                    acquiredForks.add(forkId);
+                    iterator.remove();
                 }
-                sleep(300);
-            } catch (RestClientException exception) {
-                emitAction("SUPERVISOR_REQUEST_FAILED", forkId);
-                logger.warn("Philosopher {} could not contact the supervisor for fork {}: {}",
-                        name, forkId, exception.getMessage());
-                sleep(500);
             }
+
+            if (!missingForks.isEmpty() && running) {
+                sleep(1000);
+            }
+        }
+
+        if (!missingForks.isEmpty()) {
+            for (int forkId : acquiredForks) {
+                releaseFork(forkId);
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private boolean tryAcquireFork(int forkId) {
+        try {
+            ServiceInstance supervisor = findSupervisor();
+            if (supervisor == null) {
+                emitAction("SUPERVISOR_UNAVAILABLE", forkId);
+                return false;
+            }
+
+            String baseUrl = supervisor.getUri().toString() + "/supervisor/forks/" + forkId;
+            emitAction("REQUEST_FORK", forkId);
+            SupervisorRole.ForkAvailability availability = restClient.get()
+                    .uri(baseUrl + "/availability")
+                    .retrieve()
+                    .body(SupervisorRole.ForkAvailability.class);
+            if (availability != null && availability.available()) {
+                SupervisorRole.ForkResult result = restClient.post()
+                        .uri(baseUrl + "/acquire")
+                        .body(new SupervisorRole.ForkRequest(name))
+                        .retrieve()
+                        .body(SupervisorRole.ForkResult.class);
+                if (result != null && result.successful()) {
+                    emitAction("FORK_ACQUIRED", forkId);
+                    return true;
+                }
+                emitAction("FORK_ACQUISITION_FAILED", forkId);
+            } else {
+                emitAction("FORK_UNAVAILABLE", forkId);
+            }
+        } catch (RestClientException exception) {
+            emitAction("SUPERVISOR_REQUEST_FAILED", forkId);
+            logger.warn("Philosopher {} could not contact the supervisor for fork {}: {}",
+                    name, forkId, exception.getMessage());
         }
         return false;
     }
