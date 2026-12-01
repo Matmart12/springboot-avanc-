@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sans verrou / avec verrou</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#667085; --line:#e3e6ec; --accent:#2f5fd0;
+          --think:#8aa0c8; --hungry:#f0a030; --eat:#2e9d5b; --down:#c9ced8; --bad:#d6403a; }
+  * { box-sizing:border-box }
+  body { margin:0; font:15px/1.45 system-ui,Segoe UI,sans-serif; background:var(--bg); color:var(--ink) }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 22px }
+  header h1 { font-size:18px; margin:0 0 10px }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 16px; cursor:pointer }
+  button.go { background:var(--accent); border-color:var(--accent); color:#fff }
+  button.stop { color:var(--bad); border-color:#efc3c0 }
+  button:disabled { opacity:.5; cursor:wait }
+  #status { font-size:14px; color:var(--muted); margin-left:8px }
+  #status b { color:var(--ink) }
+  #verdict { margin:14px 22px 0; padding:12px 16px; border-radius:10px; background:#fff; border:1px solid var(--line); font-size:16px }
+  #verdict.on { border-color:var(--eat); background:#eef8f2 }
+  main { display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:18px 22px }
+  @media (max-width:980px) { main { grid-template-columns:1fr } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px }
+  .card h2 { font-size:17px; margin:0 0 6px }
+  .card h3 { font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:14px 0 6px }
+  .figures { display:flex; gap:26px; flex-wrap:wrap }
+  .figures span { display:block; font-size:12.5px; color:var(--muted) }
+  .big { font-size:34px; font-weight:700; line-height:1.1 }
+  .bad { color:var(--bad) } .good { color:var(--eat) }
+  .legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12.5px; color:var(--muted) }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px }
+  .services { font-size:13px; display:flex; gap:6px; flex-wrap:wrap }
+  .services span { background:#eef1f6; border-radius:6px; padding:2px 8px }
+  .log { font:12px/1.5 ui-monospace,Consolas,monospace; max-height:150px; overflow:auto }
+  .log div { white-space:nowrap }
+  .hint { color:var(--muted); font-size:13px }
+  svg text { font-family:system-ui,Segoe UI,sans-serif }
+</style>
+</head>
+<body>
+<header>
+  <h1>Le dîner des philosophes : sans verrou et avec verrou, en même temps</h1>
+  <div class="bar">
+    <button class="go" id="go">Lancer la comparaison</button>
+    <button class="stop" id="halt">Arrêter</button>
+    <span id="status">Clique sur « Lancer la comparaison ».</span>
+  </div>
+</header>
+<div id="verdict">Les deux dîners sont identiques : seul le verrou du superviseur change.</div>
+<main id="cols"></main>
+<script>
+const COLORS = { THINKING:'var(--think)', HUNGRY:'var(--hungry)', EATING:'var(--eat)', DONE:'#3b4252' };
+const NS = 'http://www.w3.org/2000/svg';
+const cx = 230, cy = 230, R = 160, FR = 104;
+const pos = (i, r) => { const a = -Math.PI/2 + i * 2*Math.PI/5; return [cx + r*Math.cos(a), cy + r*Math.sin(a)]; };
+const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
+const KEYS = ['sans', 'avec'];
+
+function build() {
+  const cols = document.getElementById('cols');
+  KEYS.forEach(k => { const c = document.createElement('section'); c.className = 'card'; c.id = 'col-' + k;
+    c.innerHTML = `<h2 id="${k}-title"></h2>
+      <svg id="${k}-svg" viewBox="0 0 460 460" width="100%"></svg>
+      <div class="legend"><span><i class="dot" style="background:var(--think)"></i>réfléchit</span>
+        <span><i class="dot" style="background:var(--hungry)"></i>a faim</span>
+        <span><i class="dot" style="background:var(--eat)"></i>mange</span>
+        <span>◆ noir : fourchette utilisée</span></div>
+      <h3>Résultat</h3>
+      <div class="figures">
+        <div><span>Fourchette utilisée par 2 philosophes à la fois</span><b class="big" id="${k}-ov">–</b></div>
+        <div><span>Repas servis</span><b class="big" id="${k}-meals">–</b></div></div>
+      <h3>Services inscrits dans Eureka (TP4)</h3><div class="services" id="${k}-eu"></div>
+      <h3>Derniers événements</h3><div class="log" id="${k}-log"></div>`;
+    cols.appendChild(c); });
+}
+
+function draw(k, s, running) {
+  const svg = document.getElementById(k + '-svg'); svg.replaceChildren();
+  svg.appendChild(el('circle', { cx, cy, r: 118, fill: '#f1eadf', stroke: '#d9cbb4', 'stroke-width': 2 }));
+  const owners = {};
+  if (s.supervisor && s.supervisor.owners) for (const f in s.supervisor.owners) owners[f] = s.supervisor.owners[f];
+  else if (s.owners) for (const f in s.owners) owners[f] = s.owners[f];
+  for (let f = 1; f <= 5; f++) {
+    const a = -Math.PI/2 + (f - 1.5) * 2*Math.PI/5;
+    const x = cx + FR*Math.cos(a), y = cy + FR*Math.sin(a), owner = owners[f];
+    svg.appendChild(el('rect', { x: x-9, y: y-9, width: 18, height: 18, rx: 4, transform: `rotate(45 ${x} ${y})`,
+      fill: owner ? 'var(--ink)' : '#fff', stroke: 'var(--ink)', 'stroke-width': 2 }));
+    svg.appendChild(el('text', { x, y: y+4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700,
+      fill: owner ? '#fff' : 'var(--ink)' }, 'F' + f));
+    if (owner) svg.appendChild(el('text', { x: x + (x-cx)*0.3, y: y + (y-cy)*0.3 + 4, 'text-anchor': 'middle',
+      'font-size': 11 }, '→ ' + owner));
+  }
+  const phils = s.philosophers || [1,2,3,4,5].map(id => ({ id, up: false }));
+  phils.forEach((p, i) => { const [x, y] = pos(i, R);
+    svg.appendChild(el('circle', { cx: x, cy: y, r: 34, stroke: '#fff', 'stroke-width': 3,
+      fill: p.up && running ? (COLORS[p.state] || 'var(--down)') : 'var(--down)' }));
+    svg.appendChild(el('text', { x, y: y-2, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: '#fff' }, 'P' + p.id));
+    svg.appendChild(el('text', { x, y: y+14, 'text-anchor': 'middle', 'font-size': 11, fill: '#fff' }, p.up ? p.meals + ' repas' : '…')); });
+}
+
+function render(d) {
+  const running = d.phase === 'en marche' || d.phase === 'démarrage';
+  document.getElementById('go').disabled = d.busy; document.getElementById('halt').disabled = d.busy;
+  const st = document.getElementById('status');
+  if (d.phase === 'erreur') st.innerHTML = '<b class="bad">Erreur</b> ' + d.message;
+  else if (d.phase === 'démarrage') st.innerHTML = '<b>Démarrage…</b> ' + (d.message || 'les services s\'inscrivent dans Eureka') + ' (environ 2 à 3 minutes)';
+  else if (d.phase === 'arrêt') st.innerHTML = '<b>Arrêt…</b>';
+  else if (d.phase === 'en marche') st.innerHTML = '<b class="good">En marche</b>';
+  else st.textContent = 'Clique sur « Lancer la comparaison ».';
+  KEYS.forEach(k => { const s = d.stacks[k];
+    document.getElementById(k + '-title').textContent = s.title;
+    draw(k, s, running);
+    const an = s.analysis, ov = document.getElementById(k + '-ov');
+    ov.textContent = an ? an.overlaps : '–'; ov.className = 'big ' + (an ? (an.overlaps ? 'bad' : 'good') : '');
+    document.getElementById(k + '-meals').textContent = an ? an.meals : '–';
+    const eu = document.getElementById(k + '-eu'); eu.replaceChildren();
+    (s.eureka || []).forEach(a => { const x = document.createElement('span'); x.textContent = a.name; eu.appendChild(x); });
+    if (!s.eureka) eu.innerHTML = '<span class="hint">Eureka n\'est pas démarré</span>';
+    const log = document.getElementById(k + '-log');
+    if (s.events && s.events.length) log.replaceChildren(...s.events.slice().reverse().map(e => { const x = document.createElement('div');
+      x.textContent = e.timestamp.slice(11, 23) + '  ' + e.philosopher + '  ' + (e.action ? e.action + (e.fork ? ' F' + e.fork : '') : e.state); return x; }));
+    else log.innerHTML = '<span class="hint">Le moniteur met environ 1 à 2 minutes à répondre.</span>'; });
+  const a = d.stacks.sans.analysis, b = d.stacks.avec.analysis, v = document.getElementById('verdict');
+  if (a && b) { v.className = 'on';
+    v.innerHTML = `<b>Sans verrou : ${a.overlaps}</b> fourchette(s) utilisée(s) par deux philosophes à la fois &nbsp;·&nbsp; <b>Avec verrou : ${b.overlaps}</b>.` +
+      (a.overlaps === 0 ? ' <span class="hint">(Le conflit sans verrou dépend du hasard : patiente un peu.)</span>' : ''); }
+  else { v.className = ''; v.textContent = 'Les deux dîners sont identiques : seul le verrou du superviseur change.'; }
+}
+
+document.getElementById('go').onclick = () => fetch('/start', { method: 'POST' }).then(() => tick(true));
+document.getElementById('halt').onclick = () => fetch('/stop', { method: 'POST' }).then(() => tick(true));
+build();
+async function tick(once) { try { render(await (await fetch('/api')).json()); } catch (e) {} if (!once) setTimeout(tick, 1000); }
+tick();
+</script>
+</body>
+</html>

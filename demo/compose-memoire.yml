@@ -1,0 +1,22 @@
+# Réglage ajouté PAR-DESSUS docker-compose.part3-supervisor.yml (ne le modifie pas).
+# Limite la mémoire de chaque programme Java pour pouvoir lancer deux dîners en même temps.
+x-java: &java
+  JAVA_TOOL_OPTIONS: "-Xmx192m -XX:+UseSerialGC"
+
+services:
+  eureka-server:
+    environment: *java
+  philosopher-monitor:
+    environment: *java
+  pair-supervisor:
+    environment: *java
+  philosopher-p1:
+    environment: *java
+  philosopher-p2:
+    environment: *java
+  philosopher-p3:
+    environment: *java
+  philosopher-p4:
+    environment: *java
+  philosopher-p5:
+    environment: *java

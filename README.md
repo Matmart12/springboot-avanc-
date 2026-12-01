@@ -94,6 +94,33 @@ Limite du protocole à jetons : l'état est en mémoire. La panne définitive d'
 philosophe bloque les jetons qu'il détient, et il ne doit pas être redémarré
 seul (il recréerait son jeton initial) : relancer tout le scénario.
 
+### Démonstration visuelle : sans verrou et avec verrou côte à côte
+
+Une page unique compare la partie 3.1 (sans verrou) et la partie 3.2 (avec
+verrou) en direct : la table des philosophes, les fourchettes, le nombre de
+fois où une fourchette est utilisée par deux philosophes à la fois, les services
+inscrits dans Eureka et les derniers événements. Prérequis : Docker Desktop
+démarré.
+
+```powershell
+cd C:\Users\User\springboot-avanc-
+python demo\comparaison.py
+```
+
+- Comparaison : http://localhost:8099 (cliquer sur « Lancer la comparaison »,
+  compter 2 à 3 minutes avant que les philosophes apparaissent, puis cliquer sur
+  « Arrêter » à la fin).
+- Serveur Eureka (TP4) du dîner sans verrou : http://localhost:8761/
+  (celui du dîner avec verrou : http://localhost:9761/).
+
+Les deux dîners tournent en même temps (16 conteneurs, mémoire de chaque
+programme Java limitée par `demo/compose-memoire.yml`) ; le second utilise
+des ports décalés de 1000 (`demo/compose-decalage.yml`).
+
+Pour lancer un seul scénario à la fois (3.1, 3.2, 3.3 ou 3.4, avec les
+jetons et ZooKeeper) depuis une page unique : `python demo\serveur_demo.py`,
+également sur http://localhost:8099 (ne pas lancer les deux en même temps).
+
 ## TP3 — Commandes, clients et statistiques
 
 Les trois services sont des instances indépendantes de la même application,

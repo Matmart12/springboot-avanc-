@@ -1,0 +1,28 @@
+# Réglage ajouté pour le SECOND dîner (avec verrou) : mêmes services, autres ports sur l'ordinateur.
+# Dans les conteneurs, rien ne change (ports 8090 à 8096, 8761) : seul le port visible
+# depuis l'ordinateur est décalé de 1000 (9090 à 9096, 9761).
+services:
+  eureka-server:
+    ports: !override
+      - "9761:8761"
+  philosopher-monitor:
+    ports: !override
+      - "9090:8090"
+  pair-supervisor:
+    ports: !override
+      - "9096:8096"
+  philosopher-p1:
+    ports: !override
+      - "9091:8091"
+  philosopher-p2:
+    ports: !override
+      - "9092:8092"
+  philosopher-p3:
+    ports: !override
+      - "9093:8093"
+  philosopher-p4:
+    ports: !override
+      - "9094:8094"
+  philosopher-p5:
+    ports: !override
+      - "9095:8095"
