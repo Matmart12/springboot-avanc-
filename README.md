@@ -1,14 +1,22 @@
 # TP3 — Communication événementielle avec Kafka
 
-## Partie projet — Philosophes gâtés
+## Partie 1 — Philosophes gâtés
 
 Ce scénario lance Eureka, cinq instances indépendantes de philosophes et un
-moniteur avec tableau de bord :
+moniteur avec tableau de bord. Les philosophes n'utilisent aucune fourchette ni
+autre ressource partagée : ils peuvent donc être dans l'état `EATING`
+simultanément.
 
 ```bash
-docker compose -f docker-compose.philosophes.yml up --build -d
-docker compose -f docker-compose.philosophes.yml logs -f philosopher-p1 philosopher-monitor
+docker compose -f docker-compose.part1.yml up --build -d
+docker compose -f docker-compose.part1.yml logs -f philosopher-p1 philosopher-monitor
+docker compose -f docker-compose.part1.yml down
 ```
+
+Les scénarios des parties 1, 2 et 3 partagent les mêmes ports : en arrêter un
+(`down`) avant d'en lancer un autre. Le moniteur met environ 1 minute à
+afficher les philosophes ; ils attendent qu'il réponde (3 minutes au plus)
+avant de commencer.
 
 Les états visibles sont `THINKING`, `HUNGRY`, `EATING` et `DONE`. Chaque
 événement contient l'horloge logique locale du philosophe :
@@ -24,7 +32,11 @@ chronologiquement, du plus ancien au plus récent.
 
 ## Partie 2 — Philosophes supervisés
 
-Le même scénario Docker lance aussi `supervisor-service` sur le port 8096. Le
+```bash
+docker compose -f docker-compose.philosophes.yml up --build -d
+```
+
+Ce scénario lance en plus `supervisor-service` sur le port 8096. Le
 superviseur suit les propriétaires des cinq fourchettes et expose leur état sur
 http://localhost:8096/supervisor/forks. Chaque philosophe demande d'abord la
 fourchette portant son numéro, puis la suivante (P5 reprend la fourchette 1).
@@ -39,12 +51,50 @@ fourchettes individuellement et ne réserve pas les deux ensemble. Plusieurs
 philosophes peuvent donc garder chacun une fourchette en attendant l'autre
 (interblocage). La partie de tests de l'énoncé n'est pas incluse.
 
-Les philosophes n'utilisent aucune fourchette ni autre ressource partagée :
-ils peuvent donc être dans l'état `EATING` simultanément.
-
 ```bash
 docker compose -f docker-compose.philosophes.yml down
 ```
+
+## Partie 3 — Section critique, jetons et ZooKeeper
+
+Tous les scénarios utilisent le serveur Eureka du TP4 (profil `eureka`) et le
+même moniteur. Ils partagent les ports : n'en lancer qu'un à la fois.
+
+| Sujet | Fichier Compose | Rôle des philosophes |
+|---|---|---|
+| 3.1 sans verrou | `docker-compose.part3-supervisor.yml` avec `SUPERVISOR_LOCKING=false` | `pair-philosopher` |
+| 3.2 avec verrou | `docker-compose.part3-supervisor.yml` | `pair-philosopher` |
+| 3.3 jetons | `docker-compose.part3-token.yml` | `token-philosopher` |
+| 3.4 ZooKeeper | `docker-compose.part3-zookeeper.yml` | `zk-philosopher` |
+
+```bash
+docker compose -f docker-compose.part3-token.yml up --build -d
+python scripts/analyse_traces.py     # exclusion mutuelle et temps d'attente
+docker compose -f docker-compose.part3-token.yml down
+```
+
+Pour rendre la course de la partie 3.1 visible (PowerShell) :
+
+```powershell
+$env:SUPERVISOR_LOCKING="false"; $env:SUPERVISOR_RACE_WINDOW_MS="50"
+docker compose -f docker-compose.part3-supervisor.yml up --build -d
+curl.exe http://localhost:8096/supervisor/pairs   # champ "violations"
+```
+
+Au démarrage, le moniteur met environ 1 minute à afficher les philosophes et
+n'est accessible que dans les 5 à 10 dernières secondes de cette attente : une
+erreur de connexion avant cela est normale. Les philosophes de la partie 3
+aussi attendent que le moniteur réponde (3 minutes au plus) avant de commencer.
+
+`PHILOSOPHER_CYCLES` fixe le nombre de repas (10 par défaut, 0 = boucle
+infinie). État de chaque philosophe :
+http://localhost:8091/philosopher/status (jusqu'à 8095).
+
+Limite du protocole à jetons : l'état est en mémoire. La panne définitive d'un
+philosophe bloque les jetons qu'il détient, et il ne doit pas être redémarré
+seul (il recréerait son jeton initial) : relancer tout le scénario.
+
+## TP3 — Commandes, clients et statistiques
 
 Les trois services sont des instances indépendantes de la même application,
 configurées par `APP_ROLE`. Le service `commandes` expose l'API REST et publie

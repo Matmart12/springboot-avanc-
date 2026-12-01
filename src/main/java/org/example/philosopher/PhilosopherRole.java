@@ -2,6 +2,8 @@ package org.example.philosopher;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import org.example.philosopher.part3.HttpClients;
+import org.example.philosopher.part3.MonitorPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -39,8 +42,13 @@ public class PhilosopherRole {
     @Value("${app.philosopher.cycles:3}")
     private int cycles;
 
+    /** false : partie 1 (philosophes gâtés, aucune ressource partagée). */
+    @Value("${app.philosopher.supervised:true}")
+    private boolean supervised;
+
     private final DiscoveryClient discoveryClient;
     private final RestClient restClient;
+    private final RestClient probeClient;
     private volatile String state = "THINKING";
     private volatile long logicalClock;
     private volatile int currentCycle;
@@ -50,6 +58,7 @@ public class PhilosopherRole {
     public PhilosopherRole(DiscoveryClient discoveryClient, RestClient.Builder restClientBuilder) {
         this.discoveryClient = discoveryClient;
         this.restClient = restClientBuilder.build();
+        this.probeClient = HttpClients.withTimeout(restClientBuilder.clone(), Duration.ofSeconds(2));
     }
 
     @PostConstruct
@@ -73,7 +82,7 @@ public class PhilosopherRole {
     }
 
     private void live() {
-        sleep(3000);
+        awaitMonitor();
 
         for (int cycle = 1; cycle <= cycles && running; cycle++) {
             currentCycle = cycle;
@@ -85,7 +94,7 @@ public class PhilosopherRole {
             sleepRandom(100, 500);
             int firstFork = philosopherId;
             int secondFork = philosopherId % philosopherCount + 1;
-            if (!acquireForks(firstFork, secondFork)) {
+            if (supervised && !acquireForks(firstFork, secondFork)) {
                 break;
             }
 
@@ -93,8 +102,10 @@ public class PhilosopherRole {
                 setState("EATING");
                 sleepRandom(100, 500);
             } finally {
-                releaseFork(secondFork);
-                releaseFork(firstFork);
+                if (supervised) {
+                    releaseFork(secondFork);
+                    releaseFork(firstFork);
+                }
             }
 
             setState("THINKING");
@@ -103,6 +114,16 @@ public class PhilosopherRole {
         if (running) {
             state = "DONE";
             emit("DONE");
+        }
+    }
+
+    /** Le moniteur met environ 1 minute à répondre : attendre pour ne perdre aucun événement. */
+    private void awaitMonitor() {
+        try (MonitorPublisher probe = new MonitorPublisher(discoveryClient, probeClient)) {
+            probe.awaitMonitor(Duration.ofMinutes(3));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            running = false;
         }
     }
 

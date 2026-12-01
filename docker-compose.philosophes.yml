@@ -1,4 +1,4 @@
-# TP projet - Parties 1 et 2 : philosophes gâtés et supervisés
+# TP projet - Partie 2 : philosophes supervisés (partie 1 : docker-compose.part1.yml)
 services:
   eureka-server:
     build: .
@@ -45,7 +45,7 @@ services:
       APP_PHILOSOPHER_NAME: P1
       PHILOSOPHER_ID: 1
       PHILOSOPHER_COUNT: 5
-      PHILOSOPHER_CYCLES: 3
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-3}
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       EUREKA_PREFER_IP: "true"
     ports:
@@ -68,7 +68,7 @@ services:
       APP_PHILOSOPHER_NAME: P2
       PHILOSOPHER_ID: 2
       PHILOSOPHER_COUNT: 5
-      PHILOSOPHER_CYCLES: 3
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-3}
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       EUREKA_PREFER_IP: "true"
     ports:
@@ -91,7 +91,7 @@ services:
       APP_PHILOSOPHER_NAME: P3
       PHILOSOPHER_ID: 3
       PHILOSOPHER_COUNT: 5
-      PHILOSOPHER_CYCLES: 3
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-3}
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       EUREKA_PREFER_IP: "true"
     ports:
@@ -114,7 +114,7 @@ services:
       APP_PHILOSOPHER_NAME: P4
       PHILOSOPHER_ID: 4
       PHILOSOPHER_COUNT: 5
-      PHILOSOPHER_CYCLES: 3
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-3}
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       EUREKA_PREFER_IP: "true"
     ports:
@@ -137,7 +137,7 @@ services:
       APP_PHILOSOPHER_NAME: P5
       PHILOSOPHER_ID: 5
       PHILOSOPHER_COUNT: 5
-      PHILOSOPHER_CYCLES: 3
+      PHILOSOPHER_CYCLES: ${PHILOSOPHER_CYCLES:-3}
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
       EUREKA_PREFER_IP: "true"
     ports:
