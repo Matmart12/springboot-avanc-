@@ -67,8 +67,9 @@ def compose(stack, *args, timeout=300):
     for file in stack["files"]:
         command += ["-f", file]
     # Le nombre de repas n'est PAS imposé : il vient de PHILOSOPHER_CYCLES s'il est défini dans
-    # PowerShell, sinon de la valeur par défaut du fichier Docker Compose (10).
+    # PowerShell, sinon boucle infinie (0) : les philosophes mangent jusqu'au bouton « Arrêter ».
     env = {**os.environ, "SUPERVISOR_LOCKING": stack["locking"], "SUPERVISOR_RACE_WINDOW_MS": "50"}
+    env.setdefault("PHILOSOPHER_CYCLES", "0")  # 0 = boucle infinie (les conflits sans verrou finissent par apparaitre)
     return subprocess.run(command + list(args), cwd=REPO, env=env, capture_output=True,
                           text=True, errors="replace", timeout=timeout)
 
