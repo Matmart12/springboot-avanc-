@@ -108,10 +108,14 @@ python demo\comparaison.py
 ```
 
 - Comparaison : http://localhost:8099 (cliquer sur « Lancer la comparaison »,
-  compter 2 à 3 minutes avant que les philosophes apparaissent, puis cliquer sur
+  compter 3 à 4 minutes avant que les philosophes apparaissent, la page affiche la progression, puis cliquer sur
   « Arrêter » à la fin).
 - Serveur Eureka (TP4) du dîner sans verrou : http://localhost:8761/
   (celui du dîner avec verrou : http://localhost:9761/).
+
+Le nombre de repas n'est pas imposé : il vaut 10 par défaut (valeur du fichier
+Compose). Pour le changer, définir la variable avant de lancer la page, par
+exemple `$env:PHILOSOPHER_CYCLES="30"` (`0` = boucle infinie).
 
 Les deux dîners tournent en même temps (16 conteneurs, mémoire de chaque
 programme Java limitée par `demo/compose-memoire.yml`) ; le second utilise

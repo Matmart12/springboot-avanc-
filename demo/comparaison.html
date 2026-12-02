@@ -36,6 +36,10 @@
   .log { font:12px/1.5 ui-monospace,Consolas,monospace; max-height:150px; overflow:auto }
   .log div { white-space:nowrap }
   .hint { color:var(--muted); font-size:13px }
+  .steps { list-style:none; margin:10px 0; padding:12px 14px; background:#f3f6fd; border-radius:8px; font-size:14px }
+  .steps li { padding:2px 0; color:var(--muted) }
+  .steps li.done { color:var(--eat) }
+  .steps li.done::before { content:"✓ " } .steps li:not(.done)::before { content:"… " }
   svg text { font-family:system-ui,Segoe UI,sans-serif }
 </style>
 </head>
@@ -63,6 +67,7 @@ function build() {
   const cols = document.getElementById('cols');
   KEYS.forEach(k => { const c = document.createElement('section'); c.className = 'card'; c.id = 'col-' + k;
     c.innerHTML = `<h2 id="${k}-title"></h2>
+      <ul class="steps" id="${k}-steps" hidden></ul>
       <svg id="${k}-svg" viewBox="0 0 460 460" width="100%"></svg>
       <div class="legend"><span><i class="dot" style="background:var(--think)"></i>réfléchit</span>
         <span><i class="dot" style="background:var(--hungry)"></i>a faim</span>
@@ -106,13 +111,24 @@ function render(d) {
   document.getElementById('go').disabled = d.busy; document.getElementById('halt').disabled = d.busy;
   const st = document.getElementById('status');
   if (d.phase === 'erreur') st.innerHTML = '<b class="bad">Erreur</b> ' + d.message;
-  else if (d.phase === 'démarrage') st.innerHTML = '<b>Démarrage…</b> ' + (d.message || 'les services s\'inscrivent dans Eureka') + ' (environ 2 à 3 minutes)';
+  else if (d.phase === 'préparation') st.innerHTML = '<b>Préparation…</b> arrêt du dîner précédent';
+  else if (d.phase === 'démarrage') st.innerHTML = '<b>Démarrage…</b> ' + (d.message || 'les services s\'inscrivent dans Eureka') + ' (compte 3 à 4 minutes : 16 programmes Java démarrent en même temps, depuis ' + d.elapsed + ' s)';
   else if (d.phase === 'arrêt') st.innerHTML = '<b>Arrêt…</b>';
   else if (d.phase === 'en marche') st.innerHTML = '<b class="good">En marche</b>';
   else st.textContent = 'Clique sur « Lancer la comparaison ».';
   KEYS.forEach(k => { const s = d.stacks[k];
     document.getElementById(k + '-title').textContent = s.title;
     draw(k, s, running);
+    const steps = document.getElementById(k + '-steps'), p = s.progress || {};
+    steps.hidden = d.phase !== 'démarrage';
+    if (!steps.hidden) steps.innerHTML = [
+      [p.containers >= 8, 'Conteneurs lancés : ' + (p.containers || 0) + ' / 8'],
+      [p.eureka_up, 'Eureka répond'],
+      [p.services >= 7, 'Services inscrits dans Eureka : ' + (p.services || 0) + ' / 7'],
+      [p.monitor_up, 'Le moniteur répond'],
+      [p.philosophers_up >= 5, 'Philosophes prêts : ' + (p.philosophers_up || 0) + ' / 5'],
+      [(s.event_count || 0) > 0, 'Premiers événements reçus']
+    ].map(x => '<li class="' + (x[0] ? 'done' : '') + '">' + x[1] + '</li>').join('');
     const an = s.analysis, ov = document.getElementById(k + '-ov');
     ov.textContent = an ? an.overlaps : '–'; ov.className = 'big ' + (an ? (an.overlaps ? 'bad' : 'good') : '');
     document.getElementById(k + '-meals').textContent = an ? an.meals : '–';

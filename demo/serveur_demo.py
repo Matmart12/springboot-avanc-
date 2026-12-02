@@ -103,7 +103,8 @@ def start(key):
         stop_all()
         results.pop(key, None)
         set_state(message="Lancement des conteneurs…")
-        env = {**scenario["env"], "PHILOSOPHER_CYCLES": "0"}  # 0 = boucle infinie
+        # Le nombre de repas n'est pas imposé : PHILOSOPHER_CYCLES (PowerShell) ou le défaut de Compose (10)
+        env = dict(scenario["env"])
         up = compose(scenario["file"], env, "up", "-d")
         if up.returncode:
             set_state(phase="erreur", busy=False,

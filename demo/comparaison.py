@@ -66,8 +66,9 @@ def compose(stack, *args, timeout=300):
     command = ["docker", "compose", "-p", stack["project"]]
     for file in stack["files"]:
         command += ["-f", file]
-    env = {**os.environ, "SUPERVISOR_LOCKING": stack["locking"], "SUPERVISOR_RACE_WINDOW_MS": "50",
-           "PHILOSOPHER_CYCLES": "0"}  # 0 = boucle infinie
+    # Le nombre de repas n'est PAS imposé : il vient de PHILOSOPHER_CYCLES s'il est défini dans
+    # PowerShell, sinon de la valeur par défaut du fichier Docker Compose (10).
+    env = {**os.environ, "SUPERVISOR_LOCKING": stack["locking"], "SUPERVISOR_RACE_WINDOW_MS": "50"}
     return subprocess.run(command + list(args), cwd=REPO, env=env, capture_output=True,
                           text=True, errors="replace", timeout=timeout)
 
@@ -82,11 +83,14 @@ def stop_everything():
 
 def start():
     try:
-        set_state(phase="démarrage", busy=True, message="Arrêt de ce qui tourne déjà…")
+        # « préparation » : la page n'observe rien tant que l'ancien dîner n'est pas arrêté
+        set_state(phase="préparation", busy=True, message="Arrêt de ce qui tourne déjà…")
         for key in live:
             live[key] = {}
         stop_everything()
-        set_state(message="Lancement des deux dîners (16 conteneurs)…")
+        for key in live:
+            live[key] = {}
+        set_state(phase="démarrage", message="Lancement des deux dîners (16 conteneurs)…")
         with ThreadPoolExecutor(max_workers=2) as pool:
             outcomes = list(pool.map(lambda s: compose(s, "up", "-d"), STACKS.values()))
         for outcome in outcomes:
@@ -131,6 +135,15 @@ def holders(events):
     return owner
 
 
+def container_count(project):
+    try:
+        out = subprocess.run(["docker", "ps", "-q", "--filter", f"label=com.docker.compose.project={project}"],
+                             capture_output=True, text=True, timeout=10).stdout
+        return len(out.split())
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def poll_stack(key, counter):
     offset = STACKS[key]["offset"]
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -148,7 +161,12 @@ def poll_stack(key, counter):
         {"id": i, "up": s is not None, "state": (s or {}).get("state"), "meals": (s or {}).get("meals", 0)}
         for i, s in enumerate(statuses, start=1)]
     target["supervisor"], target["eureka"] = supervisor, eureka
+    target["progress"] = {"containers": container_count(STACKS[key]["project"]),
+                          "eureka_up": eureka is not None, "services": len(eureka or []),
+                          "philosophers_up": sum(1 for s in statuses if s is not None),
+                          "monitor_up": bool(target.get("monitor_up"))}
     if events is not None:
+        target["monitor_up"] = True
         target["event_count"] = len(events)
         target["events"] = sorted(events, key=lambda e: (e["timestamp"], e["logicalClock"]))[-8:]
         target["owners"] = holders(events)
